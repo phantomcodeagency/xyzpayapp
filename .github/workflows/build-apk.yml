@@ -21,13 +21,16 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
 
       - name: Decode debug keystore
-        run: base64 -d debug.keystore.base64 > debug.keystore
+        run: tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
 
       - name: Create .env from GitHub Secrets
         env:
@@ -39,16 +42,15 @@ jobs:
           ADMIN_SECURITY_ANSWER: ${{ secrets.ADMIN_SECURITY_ANSWER }}
         run: |
           : > .env
-          [ -n "$TELEGRAM_BOT_TOKEN" ] && echo "TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}" >> .env
-          [ -n "$TELEGRAM_CHAT_ID" ] && echo "TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}" >> .env
-          [ -n "$ADMIN_USER_ID" ] && echo "ADMIN_USER_ID=${ADMIN_USER_ID}" >> .env
-          [ -n "$ADMIN_PASSWORD" ] && echo "ADMIN_PASSWORD=${ADMIN_PASSWORD}" >> .env
-          [ -n "$ADMIN_SECURITY_QUESTION" ] && echo "ADMIN_SECURITY_QUESTION=${ADMIN_SECURITY_QUESTION}" >> .env
-          [ -n "$ADMIN_SECURITY_ANSWER" ] && echo "ADMIN_SECURITY_ANSWER=${ADMIN_SECURITY_ANSWER}" >> .env
-          true
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then printf 'TELEGRAM_BOT_TOKEN=%s\n' "$TELEGRAM_BOT_TOKEN" >> .env; fi
+          if [ -n "$TELEGRAM_CHAT_ID" ]; then printf 'TELEGRAM_CHAT_ID=%s\n' "$TELEGRAM_CHAT_ID" >> .env; fi
+          if [ -n "$ADMIN_USER_ID" ]; then printf 'ADMIN_USER_ID=%s\n' "$ADMIN_USER_ID" >> .env; fi
+          if [ -n "$ADMIN_PASSWORD" ]; then printf 'ADMIN_PASSWORD=%s\n' "$ADMIN_PASSWORD" >> .env; fi
+          if [ -n "$ADMIN_SECURITY_QUESTION" ]; then printf 'ADMIN_SECURITY_QUESTION=%s\n' "$ADMIN_SECURITY_QUESTION" >> .env; fi
+          if [ -n "$ADMIN_SECURITY_ANSWER" ]; then printf 'ADMIN_SECURITY_ANSWER=%s\n' "$ADMIN_SECURITY_ANSWER" >> .env; fi
 
       - name: Build Debug APK and AAB
-        run: gradle :app:assembleDebug :app:bundleDebug --no-daemon
+        run: gradle :app:assembleDebug :app:bundleDebug --no-daemon --stacktrace
 
       - name: Upload APK and AAB artifacts
         uses: actions/upload-artifact@v4
