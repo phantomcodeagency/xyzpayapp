@@ -20,9 +20,16 @@ jobs:
 
       - name: Accept Android SDK licenses
         run: |
-          SDK_MANAGER="$(command -v sdkmanager || echo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager")"
-          if [ -x "$SDK_MANAGER" ]; then
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDK_MANAGER="$(command -v sdkmanager || find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          echo "Using SDK_ROOT=$SDK_ROOT"
+          echo "Using SDK_MANAGER=$SDK_MANAGER"
+          if [ -n "$SDK_MANAGER" ] && [ -x "$SDK_MANAGER" ]; then
             yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
+          else
+            mkdir -p "$SDK_ROOT/licenses"
+            printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee' > "$SDK_ROOT/licenses/android-sdk-license"
+            printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > "$SDK_ROOT/licenses/android-sdk-preview-license"
           fi
 
       - name: Set up Gradle 9.3.1
@@ -43,15 +50,25 @@ jobs:
           ADMIN_SECURITY_ANSWER: ${{ secrets.ADMIN_SECURITY_ANSWER }}
         run: |
           : > .env
-          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then printf 'TELEGRAM_BOT_TOKEN=%s\n' "$TELEGRAM_BOT_TOKEN" >> .env; fi
-          if [ -n "$TELEGRAM_CHAT_ID" ]; then printf 'TELEGRAM_CHAT_ID=%s\n' "$TELEGRAM_CHAT_ID" >> .env; fi
-          if [ -n "$ADMIN_USER_ID" ]; then printf 'ADMIN_USER_ID=%s\n' "$ADMIN_USER_ID" >> .env; fi
-          if [ -n "$ADMIN_PASSWORD" ]; then printf 'ADMIN_PASSWORD=%s\n' "$ADMIN_PASSWORD" >> .env; fi
-          if [ -n "$ADMIN_SECURITY_QUESTION" ]; then printf 'ADMIN_SECURITY_QUESTION=%s\n' "$ADMIN_SECURITY_QUESTION" >> .env; fi
-          if [ -n "$ADMIN_SECURITY_ANSWER" ]; then printf 'ADMIN_SECURITY_ANSWER=%s\n' "$ADMIN_SECURITY_ANSWER" >> .env; fi
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then printf 'TELEGRAM_BOT_TOKEN=%s\n' "${TELEGRAM_BOT_TOKEN%$'\r'}" >> .env; fi
+          if [ -n "$TELEGRAM_CHAT_ID" ]; then printf 'TELEGRAM_CHAT_ID=%s\n' "${TELEGRAM_CHAT_ID%$'\r'}" >> .env; fi
+          if [ -n "$ADMIN_USER_ID" ]; then printf 'ADMIN_USER_ID=%s\n' "${ADMIN_USER_ID%$'\r'}" >> .env; fi
+          if [ -n "$ADMIN_PASSWORD" ]; then printf 'ADMIN_PASSWORD=%s\n' "${ADMIN_PASSWORD%$'\r'}" >> .env; fi
+          if [ -n "$ADMIN_SECURITY_QUESTION" ]; then printf 'ADMIN_SECURITY_QUESTION=%s\n' "${ADMIN_SECURITY_QUESTION%$'\r'}" >> .env; fi
+          if [ -n "$ADMIN_SECURITY_ANSWER" ]; then printf 'ADMIN_SECURITY_ANSWER=%s\n' "${ADMIN_SECURITY_ANSWER%$'\r'}" >> .env; fi
 
       - name: Build Debug APK and AAB
-        run: gradle :app:assembleDebug :app:bundleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          if ! gradle :app:assembleDebug :app:bundleDebug --no-daemon --stacktrace 2>&1 | tee build.log; then
+            {
+              echo "### Gradle Build Error (last 60 lines)"
+              echo '```'
+              tail -n 60 build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Upload APK and AAB artifacts
         uses: actions/upload-artifact@v6
