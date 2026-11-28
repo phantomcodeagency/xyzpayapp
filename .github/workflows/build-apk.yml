@@ -35,8 +35,29 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Decode debug keystore
-        run: tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+      - name: Decode or generate debug keystore
+        run: |
+          rm -f debug.keystore /tmp/test_out.keystore
+          if [ -f debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore || true
+          fi
+          if ! keytool -importkeystore -noprompt \
+            -srckeystore debug.keystore -srcstorepass android \
+            -srcalias androiddebugkey -srckeypass android \
+            -destkeystore /tmp/test_out.keystore -deststorepass android -destkeypass android >/dev/null 2>&1; then
+            echo "Decoded debug.keystore was invalid or unreadable; generating a fresh debug.keystore for CI build..."
+            rm -f debug.keystore
+            keytool -genkeypair -noprompt \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          rm -f /tmp/test_out.keystore
 
       - name: Create .env from GitHub Secrets
         env:
