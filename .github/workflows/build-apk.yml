@@ -18,18 +18,16 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Accept Android SDK licenses
+      - name: Accept Android SDK licenses and install SDK 36.1
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$SDK_ROOT/licenses"
+          printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee' > "$SDK_ROOT/licenses/android-sdk-license"
+          printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > "$SDK_ROOT/licenses/android-sdk-preview-license"
           SDK_MANAGER="$(command -v sdkmanager || find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1)"
-          echo "Using SDK_ROOT=$SDK_ROOT"
-          echo "Using SDK_MANAGER=$SDK_MANAGER"
           if [ -n "$SDK_MANAGER" ] && [ -x "$SDK_MANAGER" ]; then
             yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
-          else
-            mkdir -p "$SDK_ROOT/licenses"
-            printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee' > "$SDK_ROOT/licenses/android-sdk-license"
-            printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > "$SDK_ROOT/licenses/android-sdk-preview-license"
+            "$SDK_MANAGER" "platform-tools" "platforms;android-36.1" "build-tools;36.1.0" || true
           fi
 
       - name: Set up Gradle 9.3.1
@@ -61,6 +59,11 @@ jobs:
         run: |
           set -o pipefail
           if ! gradle :app:assembleDebug :app:bundleDebug --no-daemon --stacktrace 2>&1 | tee build.log; then
+            ERR_MSG="$(grep -A 12 'FAILURE:' build.log | tr '\n' ' ' | head -c 800)"
+            if [ -z "$ERR_MSG" ]; then
+              ERR_MSG="$(tail -n 15 build.log | tr '\n' ' ' | head -c 800)"
+            fi
+            echo "::error title=Gradle Build Error::${ERR_MSG}"
             {
               echo "### Gradle Build Error (last 60 lines)"
               echo '```'
