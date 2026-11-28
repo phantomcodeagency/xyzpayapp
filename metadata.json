@@ -1,0 +1,6 @@
+{
+  "name": "XYZ Gateway",
+  "description": "Forward incoming OTPs and SMS messages from your secondary SIM device directly to your Telegram channel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">XYZ Gateway</string>
+    <string name="relay_tagline">REAL-TIME OTP &amp; SMS FORWARDING BRIDGE</string>
+    <string name="status_active">RELAY ACTIVE</string>
+    <string name="status_standby">STANDBY</string>
+    <string name="notification_channel_name">XYZ Gateway Service</string>
+    <string name="notification_channel_desc">Keeps incoming SMS and OTP forwarding active in the background</string>
+    <string name="notification_alert_channel_name">Forwarded Message Alerts</string>
+    <string name="notification_alert_channel_desc">Shows status notifications when OTPs or SMS messages are forwarded</string>
+</resources>

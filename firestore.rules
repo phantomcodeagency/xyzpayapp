@@ -1,0 +1,109 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidConnectedDevice(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 100 &&
+             data.simNumber is string && data.simNumber.size() <= 30 &&
+             data.simLabel is string && data.simLabel.size() <= 60 &&
+             data.relayState is string && data.relayState in ['ACTIVE', 'STANDBY'] &&
+             data.onlineStatus is string && data.onlineStatus in ['ONLINE', 'OFFLINE'] &&
+             data.forwardedCount is int && data.forwardedCount >= 0 && data.forwardedCount <= 10000000 &&
+             data.networkType is string && data.networkType.size() >= 1 && data.networkType.size() <= 30 &&
+             data.batteryLevel is int && data.batteryLevel >= 0 && data.batteryLevel <= 100 &&
+             data.lastHeartbeatAt is timestamp && data.lastHeartbeatAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRevokedDevice(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidId(data.deviceId) &&
+             data.simNumber is string && data.simNumber.size() <= 30 &&
+             data.revokedAt is timestamp && data.revokedAt <= request.time;
+    }
+
+    match /users/{userId}/devices/{deviceId} {
+      // User-scoped subcollection: ownership isolated by {userId} path wildcard
+      allow get: if isOwner(userId) && isValidId(deviceId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(deviceId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'deviceName', 'simNumber', 'simLabel',
+                         'relayState', 'onlineStatus', 'forwardedCount',
+                         'networkType', 'batteryLevel', 'lastHeartbeatAt',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'deviceName', 'simNumber', 'simLabel',
+                         'relayState', 'onlineStatus', 'forwardedCount',
+                         'networkType', 'batteryLevel', 'lastHeartbeatAt',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidConnectedDevice(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(deviceId) &&
+                       isValidConnectedDevice(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'deviceName', 'simNumber', 'simLabel', 'relayState',
+                         'onlineStatus', 'forwardedCount', 'networkType',
+                         'batteryLevel', 'lastHeartbeatAt', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(deviceId);
+    }
+
+    match /users/{userId}/revoked_devices/{deviceId} {
+      allow get: if isOwner(userId) && isValidId(deviceId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(deviceId) &&
+                       incoming().keys().hasAll(['userId', 'deviceId', 'simNumber', 'revokedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceId', 'simNumber', 'revokedAt']) &&
+                       isValidRevokedDevice(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(deviceId) &&
+                       isValidRevokedDevice(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().deviceId == existing().deviceId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['simNumber', 'revokedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(deviceId);
+    }
+  }
+}

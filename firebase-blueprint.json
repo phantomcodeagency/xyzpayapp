@@ -1,0 +1,122 @@
+{
+  "entities": {
+    "ConnectedDevice": {
+      "title": "ConnectedDevice",
+      "description": "Represents an Android phone running XYZ Gateway with live online/offline heartbeat status, SIM metadata, and gateway telemetry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the device owner."
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Human-readable phone model or custom device name."
+        },
+        "simNumber": {
+          "type": "string",
+          "description": "Configured SIM phone number on this device."
+        },
+        "simLabel": {
+          "type": "string",
+          "description": "User-assigned SIM label."
+        },
+        "relayState": {
+          "type": "string",
+          "enum": ["ACTIVE", "STANDBY"],
+          "description": "Whether SMS/OTP forwarding is currently active on this device."
+        },
+        "onlineStatus": {
+          "type": "string",
+          "enum": ["ONLINE", "OFFLINE"],
+          "description": "Reported connectivity state of the device."
+        },
+        "forwardedCount": {
+          "type": "integer",
+          "description": "Total forwarded SMS/OTP count reported by this device."
+        },
+        "networkType": {
+          "type": "string",
+          "description": "Current network transport such as Wi-Fi, Cellular, or Offline."
+        },
+        "batteryLevel": {
+          "type": "integer",
+          "description": "Current battery percentage (0-100)."
+        },
+        "lastHeartbeatAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent heartbeat written via FieldValue.serverTimestamp()."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when device was first registered via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "deviceName",
+        "simNumber",
+        "simLabel",
+        "relayState",
+        "onlineStatus",
+        "forwardedCount",
+        "networkType",
+        "batteryLevel",
+        "lastHeartbeatAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RevokedDevice": {
+      "title": "RevokedDevice",
+      "description": "Tracks devices removed by the Admin so they cannot re-register or send messages to the panel.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the device owner."
+        },
+        "deviceId": {
+          "type": "string",
+          "description": "Removed device document ID."
+        },
+        "simNumber": {
+          "type": "string",
+          "description": "SIM phone number of the removed device."
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when device was removed via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "deviceId",
+        "simNumber",
+        "revokedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": {
+        "$ref": "#/entities/ConnectedDevice"
+      },
+      "description": "Connected Android devices belonging to a specific user, used by the Admin Panel to monitor online/offline status."
+    },
+    "/users/{userId}/revoked_devices/{deviceId}": {
+      "schema": {
+        "$ref": "#/entities/RevokedDevice"
+      },
+      "description": "Devices removed by the Admin so they stay blocked from re-creating device telemetry or forwarding messages."
+    }
+  }
+}
